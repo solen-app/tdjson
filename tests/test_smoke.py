@@ -56,6 +56,12 @@ def test_input_validation() -> None:
     with pytest.raises(TypeError):
         td_send_any(True, b'{"@type":"close"}')
 
+    with pytest.raises(ValueError):
+        solen_tdjson.td_send(1 + (1 << 32), b'{"@type":"close"}')
+
+    with pytest.raises(ValueError):
+        solen_tdjson.td_send(-(1 << 31) - 1, b'{"@type":"close"}')
+
     with pytest.raises(TypeError):
         td_receive_any(True)
 

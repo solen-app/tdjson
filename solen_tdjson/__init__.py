@@ -20,6 +20,8 @@ __all__ = [
 
 _LIB_LOCK = threading.Lock()
 _LIB: ctypes.CDLL | None = None
+_C_INT_MIN: Final[int] = -(1 << 31)
+_C_INT_MAX: Final[int] = (1 << 31) - 1
 
 
 def _library_filename() -> str:
@@ -80,6 +82,8 @@ def td_send(client_id: int, request: bytes) -> None:
     """Send a JSON-encoded request to a TDLib client."""
     if isinstance(client_id, bool) or not isinstance(client_id, int):
         raise TypeError(f"client_id must be int, got {type(client_id).__name__}")
+    if not (_C_INT_MIN <= client_id <= _C_INT_MAX):
+        raise ValueError(f"client_id out of 32-bit signed int range: {client_id}")
     payload = _validate_request(request)
     lib = _load_library()
     lib.td_send(client_id, payload)

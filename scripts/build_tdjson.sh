@@ -84,12 +84,26 @@ fetch() {
 
 verify_cmake_cache() {
   local cache_file="$1" key_regex="$2" expected_path="$3"
-  local expected grep_flags="-Eq"
+  local expected ignore_case=0
   expected="$(cmake_path "${expected_path}")"
   if [[ "${PLATFORM}" == "windows" ]]; then
-    grep_flags="-iEq"
+    ignore_case=1
   fi
-  if ! grep "${grep_flags}" "^(${key_regex}):[^=]+=${expected}$" "${cache_file}"; then
+  if ! awk -v key_re="^(${key_regex}):[^=]+$" -v exp="${expected}" -v ic="${ignore_case}" '
+    {
+      eq = index($0, "=")
+      if (eq == 0) next
+      lhs = substr($0, 1, eq - 1)
+      rhs = substr($0, eq + 1)
+      if (lhs ~ key_re) {
+        if (ic ? (tolower(rhs) == tolower(exp)) : (rhs == exp)) {
+          found = 1
+          exit 0
+        }
+      }
+    }
+    END { exit(found ? 0 : 1) }
+  ' "${cache_file}"; then
     echo "CMakeCache verification failed for ${key_regex}: expected ${expected}" >&2
     grep -E "^(${key_regex}):" "${cache_file}" >&2 || true
     exit 1

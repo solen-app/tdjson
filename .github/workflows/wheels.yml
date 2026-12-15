@@ -60,7 +60,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 安装构建依赖
-        run: dnf install -y gperf perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy perl-Time-Piece ninja-build cmake
+        run: |
+          dnf install -y --disablerepo=epel gperf perl-core ninja-build cmake || \
+            dnf install -y gperf perl-core ninja-build cmake
 
       - name: 构建 OpenSSL 3.5.9 + zlib 1.4 + TDLib 1.8.72
         run: bash scripts/build_tdjson.sh "${RUNNER_TEMP}/tdjson-work"

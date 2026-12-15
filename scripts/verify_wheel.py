@@ -83,15 +83,20 @@ def _check_openssl_markers(lib_bytes: bytes) -> None:
 def _check_macos_binary(lib_path: Path) -> None:
     otool_out = subprocess.check_output(["otool", "-L", str(lib_path)], text=True)
     print(otool_out)
+    lines = otool_out.splitlines()
+    if len(lines) < 2:
+        raise AssertionError(f"Unexpected otool -L output:\n{otool_out}")
+    install_name = lines[1].strip().split(" (", 1)[0]
+    if install_name != "@loader_path/libtdjson.dylib":
+        raise AssertionError(f"Unexpected dylib install name: {install_name}")
+
     deps = []
-    for line in otool_out.splitlines()[1:]:
+    for line in lines[2:]:
         dep = line.strip().split(" (", 1)[0]
         if dep:
             deps.append(dep)
 
     for dep in deps:
-        if dep.startswith("@loader_path/"):
-            continue
         if "/opt/homebrew" in dep or "/usr/local" in dep:
             raise AssertionError(f"Forbidden non-system dylib dependency: {dep}")
         low = dep.lower()
