@@ -89,14 +89,14 @@ verify_cmake_cache() {
   if [[ "${PLATFORM}" == "windows" ]]; then
     ignore_case=1
   fi
-  if ! awk -v key_re="^(${key_regex}):[^=]+$" -v exp="${expected}" -v ic="${ignore_case}" '
+  if ! awk -v key_re="^(${key_regex}):[^=]+$" -v want="${expected}" -v ic="${ignore_case}" '
     {
       eq = index($0, "=")
       if (eq == 0) next
       lhs = substr($0, 1, eq - 1)
       rhs = substr($0, eq + 1)
       if (lhs ~ key_re) {
-        if (ic ? (tolower(rhs) == tolower(exp)) : (rhs == exp)) {
+        if (ic == 1 ? (tolower(rhs) == tolower(want)) : (rhs == want)) {
           found = 1
           exit 0
         }
