@@ -1,0 +1,147 @@
+name: wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 安装构建工具
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          command -v ninja >/dev/null || brew install ninja
+          command -v gperf >/dev/null || brew install gperf
+
+      - name: 构建 OpenSSL 3.5.9 + zlib 1.4 + TDLib 1.8.72
+        run: bash scripts/build_tdjson.sh "${RUNNER_TEMP}/tdjson-work"
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+
+      - name: 打包 wheel
+        env:
+          SOLEN_TDJSON_PLAT_NAME: macosx_11_0_arm64
+        run: |
+          uv venv --python 3.13 .build-venv
+          uv pip install --python .build-venv/bin/python "setuptools>=77.0.0" "wheel>=0.45.0" "build>=1.2.2"
+          .build-venv/bin/python -m build --wheel --no-isolation --outdir dist
+
+      - name: 干净 Python 3.13 冒烟测试与二进制校验
+        run: |
+          uv venv --python 3.13 .test-venv
+          uv pip install --python .test-venv/bin/python dist/*.whl pytest
+          cd "${RUNNER_TEMP}"
+          "${GITHUB_WORKSPACE}/.test-venv/bin/pytest" -v "${GITHUB_WORKSPACE}/tests/test_smoke.py"
+          "${GITHUB_WORKSPACE}/.test-venv/bin/python" "${GITHUB_WORKSPACE}/scripts/verify_wheel.py" \
+            "${GITHUB_WORKSPACE}/dist/"*.whl macosx_11_0_arm64
+          cd "${GITHUB_WORKSPACE}"
+          uvx --from twine==7.0.0 twine check --strict dist/*.whl
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-macos-arm64
+          path: dist/*.whl
+
+  linux:
+    runs-on: ubuntu-24.04
+    container: quay.io/pypa/manylinux_2_28_x86_64@sha256:4131ddd7acb9c6c966af02fe7e71edc51e078c2d41f475966697676430bfa2ae
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 安装构建依赖
+        run: dnf install -y gperf perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy perl-Time-Piece ninja-build cmake
+
+      - name: 构建 OpenSSL 3.5.9 + zlib 1.4 + TDLib 1.8.72
+        run: bash scripts/build_tdjson.sh "${RUNNER_TEMP}/tdjson-work"
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+
+      - name: 打包 wheel
+        env:
+          SOLEN_TDJSON_PLAT_NAME: manylinux_2_28_x86_64
+        run: |
+          uv venv --python 3.13 .build-venv
+          uv pip install --python .build-venv/bin/python "setuptools>=77.0.0" "wheel>=0.45.0" "build>=1.2.2"
+          .build-venv/bin/python -m build --wheel --no-isolation --outdir dist
+
+      - name: 干净 Python 3.13 冒烟测试与二进制校验
+        run: |
+          uv venv --python 3.13 .test-venv
+          uv pip install --python .test-venv/bin/python dist/*.whl pytest
+          cd "${RUNNER_TEMP}"
+          "${GITHUB_WORKSPACE}/.test-venv/bin/pytest" -v "${GITHUB_WORKSPACE}/tests/test_smoke.py"
+          "${GITHUB_WORKSPACE}/.test-venv/bin/python" "${GITHUB_WORKSPACE}/scripts/verify_wheel.py" \
+            "${GITHUB_WORKSPACE}/dist/"*.whl manylinux_2_28_x86_64
+          cd "${GITHUB_WORKSPACE}"
+          uvx --from twine==7.0.0 twine check --strict dist/*.whl
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: dist/*.whl
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: MSVC 环境
+        uses: ./.github/actions/msvc-env
+
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: MSYS
+          path-type: inherit
+          update: false
+          install: gperf
+
+      - name: 构建 OpenSSL 3.5.9 + zlib 1.4 + TDLib 1.8.72
+        shell: msys2 {0}
+        run: |
+          if [ -f /usr/bin/link.exe ]; then mv /usr/bin/link.exe /usr/bin/link.exe.msys; fi
+          export PATH="/c/Strawberry/perl/bin:${PATH}"
+          echo "perl=$(command -v perl) (os=$(perl -e 'print $^O'))"
+          echo "gperf=$(command -v gperf)"
+          echo "cmake=$(command -v cmake)"
+          echo "ninja=$(command -v ninja)"
+          bash scripts/build_tdjson.sh "$(cygpath -u "${RUNNER_TEMP}")/tdjson-work"
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+
+      - name: 打包 wheel
+        shell: bash
+        env:
+          SOLEN_TDJSON_PLAT_NAME: win_amd64
+        run: |
+          uv venv --python 3.13 .build-venv
+          uv pip install --python .build-venv/Scripts/python.exe "setuptools>=77.0.0" "wheel>=0.45.0" "build>=1.2.2"
+          .build-venv/Scripts/python.exe -m build --wheel --no-isolation --outdir dist
+
+      - name: 干净 Python 3.13 冒烟测试与二进制校验
+        shell: bash
+        run: |
+          uv venv --python 3.13 .test-venv
+          uv pip install --python .test-venv/Scripts/python.exe dist/*.whl pytest
+          cd "${RUNNER_TEMP}"
+          "${GITHUB_WORKSPACE}/.test-venv/Scripts/pytest.exe" -v "${GITHUB_WORKSPACE}/tests/test_smoke.py"
+          "${GITHUB_WORKSPACE}/.test-venv/Scripts/python.exe" "${GITHUB_WORKSPACE}/scripts/verify_wheel.py" \
+            "${GITHUB_WORKSPACE}/dist/"*.whl win_amd64
+          cd "${GITHUB_WORKSPACE}"
+          uvx --from twine==7.0.0 twine check --strict dist/*.whl
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-windows-x64
+          path: dist/*.whl

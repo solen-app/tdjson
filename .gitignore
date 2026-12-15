@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+work/
+.venv/
+.build-venv/
+.test-venv/
+.pytest_cache/
+solen_tdjson/_lib/*.dylib
+solen_tdjson/_lib/*.so
+solen_tdjson/_lib/*.dll
+.DS_Store

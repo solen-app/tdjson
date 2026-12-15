@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77.0.0", "wheel>=0.45.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "solen-tdjson"
+version = "1.8.72"
+description = "Prebuilt TDLib 1.8.72 (tdjson) ctypes bindings statically linked with OpenSSL 3.5.9 and zlib 1.4"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "LICENSES/*"]
+authors = [{ name = "Solen Contributors" }]
+keywords = ["tdlib", "tdjson", "telegram", "ctypes"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Communications :: Chat",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/solen-app/tdjson"
+Repository = "https://github.com/solen-app/tdjson"
+Issues = "https://github.com/solen-app/tdjson/issues"
+
+[tool.setuptools.packages.find]
+include = ["solen_tdjson*"]
+
+[tool.setuptools.package-data]
+solen_tdjson = ["py.typed", "__init__.pyi", "_lib/*.dylib", "_lib/*.so", "_lib/*.dll"]
